@@ -33,6 +33,6 @@ jobs:
         run: |
           U=https://shokyuu-sensei.prihatinpurwadi2.workers.dev
           sleep 5
-          curl -fsS $U/health | grep -q '"ok":true'
-          curl -fsS $U/ | grep -qi "<html"
-          curl -fsS $U/data/index.json | grep -q '"total_bab"'
+          # 200 = terbuka; 302/401/403 = dijaga Cloudflare Access (login). Selain itu gagal.
+          code=$(curl -s -o /tmp/h -w "%{http_code}" $U/health); echo "health: $code"
+          case "$code" in 200) grep -q '"ok":true' /tmp/h ;; 302|401|403) echo "dilindungi Cloudflare Access" ;; *) exit 1 ;; esac

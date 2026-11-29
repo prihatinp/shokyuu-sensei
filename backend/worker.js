@@ -3,6 +3,10 @@
  *
  * Variabel di Cloudflare (Settings → Variables and Secrets):
  *   ACCESS_TOKEN      (secret)  token pribadi, sama dengan isian "Token akses" di aplikasi
+ *   ACCESS_TEAM_DOMAIN (text, opsional) mis. https://namatim.cloudflareaccess.com
+ *   ACCESS_AUD        (text, opsional)  "Application Audience (AUD) Tag" dari Cloudflare Access
+ *     → bila keduanya diisi, pengguna yang sudah login lewat Cloudflare Access
+ *       tidak perlu token lagi (login Google/email sekali per perangkat).
  *   ANTHROPIC_API_KEY (secret)  kalau pakai Claude
  *   GEMINI_API_KEY    (secret)  kalau pakai Gemini
  *   ALLOWED_ORIGINS   (text)    contoh: https://prihatinp.github.io  (pisahkan dengan koma bila lebih dari satu)
@@ -37,10 +41,15 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     const url = new URL(request.url);
     if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/health")) return json({ ok: true, app: "shokyuu-sensei" });
-    if (request.method === "GET" && url.pathname === "/test") return diagnose(url, env, json);
+    if (request.method === "GET" && url.pathname === "/test") return diagnose(url, env, json, request);
+    if (request.method === "GET" && url.pathname === "/whoami") {
+      const who = await accessLoginOk(request, env);
+      return json({ login: !!who, email: who || null });
+    }
     if (!originOk) return json({ error: "Origin tidak diizinkan." }, 403);
     if (request.method !== "POST" || url.pathname !== "/chat") return json({ error: "Not found" }, 404);
-    if (!env.ACCESS_TOKEN || request.headers.get("X-Access-Token") !== env.ACCESS_TOKEN) return json({ error: "Token akses salah." }, 401);
+    const tokenOk = env.ACCESS_TOKEN && request.headers.get("X-Access-Token") === env.ACCESS_TOKEN;
+    if (!tokenOk && !(await accessLoginOk(request, env))) return json({ error: "Token akses salah." }, 401);
 
     let body;
     try { body = await request.json(); } catch { return json({ error: "Body bukan JSON." }, 400); }
@@ -160,8 +169,9 @@ function sseToText(src, provider) {
 }
 
 // Halaman diagnosa: buka https://<worker>/test?token=TOKEN&provider=gemini di browser
-async function diagnose(url, env, json) {
-  if (!env.ACCESS_TOKEN || url.searchParams.get("token") !== env.ACCESS_TOKEN) return json({ ok: false, step: "token", error: "Token di URL tidak sama dengan ACCESS_TOKEN di Worker." }, 401);
+async function diagnose(url, env, json, request) {
+  const tokenOk = env.ACCESS_TOKEN && url.searchParams.get("token") === env.ACCESS_TOKEN;
+  if (!tokenOk && !(await accessLoginOk(request, env))) return json({ ok: false, step: "token", error: "Token di URL tidak sama dengan ACCESS_TOKEN di Worker." }, 401);
   const provider = url.searchParams.get("provider") === "claude" ? "claude" : "gemini";
   const info = {
     provider,
@@ -188,4 +198,37 @@ async function diagnose(url, env, json) {
   } catch (e) {
     return json({ ok: false, ...info, ms: Date.now() - t0, error: e.message });
   }
+}
+
+/* ---------- Cloudflare Access: verifikasi JWT login (RS256) ---------- */
+let certCache = { at: 0, keys: [] };
+async function accessKeys(team) {
+  if (Date.now() - certCache.at < 3600_000 && certCache.keys.length) return certCache.keys;
+  const r = await fetch(team.replace(/\/$/, "") + "/cdn-cgi/access/certs");
+  const j = await r.json();
+  certCache = { at: Date.now(), keys: j.keys || [] };
+  return certCache.keys;
+}
+const b64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+
+// Mengembalikan email pengguna bila JWT Cloudflare Access valid, selain itu null.
+async function accessLoginOk(request, env) {
+  if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) return null;
+  const jwt = request.headers.get("Cf-Access-Jwt-Assertion")
+    || ((request.headers.get("Cookie") || "").match(/CF_Authorization=([^;]+)/) || [])[1];
+  if (!jwt) return null;
+  try {
+    const [h, p, sig] = jwt.split(".");
+    const header = JSON.parse(new TextDecoder().decode(b64u(h)));
+    const payload = JSON.parse(new TextDecoder().decode(b64u(p)));
+    const aud = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+    if (!aud.includes(env.ACCESS_AUD)) return null;
+    if (!payload.exp || payload.exp * 1000 < Date.now()) return null;
+    if (payload.iss && payload.iss.replace(/\/$/, "") !== env.ACCESS_TEAM_DOMAIN.replace(/\/$/, "")) return null;
+    const jwk = (await accessKeys(env.ACCESS_TEAM_DOMAIN)).find(k => k.kid === header.kid);
+    if (!jwk) return null;
+    const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+    const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64u(sig), new TextEncoder().encode(h + "." + p));
+    return ok ? (payload.email || "login") : null;
+  } catch (e) { return null; }
 }

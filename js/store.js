@@ -30,6 +30,8 @@
   }
 
   const settings = Object.assign({}, DEFAULT_SETTINGS, load(SET_KEY, {}));
+  // Dibuka dari Worker Cloudflare: Sensei ada di alamat yang sama, tidak perlu isi URL.
+  if (/\.workers\.dev$/.test(location.hostname)) settings.workerUrl = location.origin;
   const progress = Object.assign({ srs: {}, quiz: {}, days: [], seen: [], updated: 0, newToday: { d: "", n: 0 } }, load(PROG_KEY, {}));
 
   const today = () => {

@@ -92,7 +92,9 @@
     if (!res.ok || !res.body) {
       let msg = "Sensei tidak bisa dihubungi (" + res.status + ").";
       try { const j = await res.json(); if (j.error) msg = j.error; } catch (e) {}
-      if (res.status === 401) msg = "Token akses salah. Samakan token di Setting dengan ACCESS_TOKEN di Worker.";
+      if (res.status === 401) msg = /\.workers\.dev$/.test(location.hostname)
+        ? "Belum login. Muat ulang halaman lalu login lewat Cloudflare (atau isi token di Setting)."
+        : "Token akses salah. Samakan token di Setting dengan ACCESS_TOKEN di Worker.";
       throw new Error(msg);
     }
     const reader = res.body.getReader();
@@ -108,6 +110,8 @@
     }
     return full;
     } catch (e) {
+      if (!timedOut && e.name === "TypeError" && /\.workers\.dev$/.test(location.hostname))
+        throw new Error("Sesi login Cloudflare habis. Muat ulang halaman (tarik ke bawah / F5), login lagi, lalu kirim ulang.");
       if (timedOut) throw new Error("Sensei tidak menjawab dalam 25 detik. Buka " + s.workerUrl.replace(/\/$/, "") + "/test?token=…&provider=" + s.provider + " untuk cek penyebabnya.");
       throw e;
     } finally { clearTimeout(timer); }
