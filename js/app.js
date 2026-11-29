@@ -12,6 +12,20 @@
   const state = { tab: "materi", materiTab: "bacaan", kat: "semua", deck: "aktif", chatMode: "kaiwa" };
 
   /* ---------- util ---------- */
+  // Layar tetap menyala selama di halaman Sensei (ngobrol), dilepas saat pindah halaman
+  let wakeLock = null;
+  async function keepAwake(on) {
+    try {
+      if (on) {
+        if (!wakeLock && "wakeLock" in navigator && document.visibilityState === "visible") {
+          wakeLock = await navigator.wakeLock.request("screen");
+          wakeLock.addEventListener("release", () => { wakeLock = null; });
+        }
+      } else if (wakeLock) { const w = wakeLock; wakeLock = null; await w.release(); }
+    } catch (e) { /* browser tidak mendukung / ditolak: abaikan */ }
+  }
+  // Wake lock otomatis lepas saat aplikasi di-minimize; pasang lagi saat kembali
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") keepAwake(state.tab === "sensei"); });
   function toast(msg) {
     const t = $("#toast"); t.textContent = msg; t.classList.add("show");
     clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 2600);
@@ -989,6 +1003,7 @@
   async function route() {
     const tab = (location.hash.replace(/^#\//, "") || "materi").split("?")[0];
     state.tab = ROUTES[tab] ? tab : "materi";
+    keepAwake(state.tab === "sensei");
     $$("[data-tab]").forEach(a => {
       if (a.dataset.tab === state.tab) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
