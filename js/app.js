@@ -177,40 +177,136 @@
     state.pendingRead = { bab: d.bab, page };
     location.hash = "#/sensei";
   }
+  /* Bacaan rapi: hasil konversi halaman disimpan HANYA di perangkat ini (bukan di repo) */
+  const READ_KEY = "ss.read.v1";
+  function readCache() { try { return JSON.parse(localStorage.getItem(READ_KEY)) || {}; } catch (e) { return {}; } }
+  function saveReadPage(page, data) {
+    const c = readCache(); c[page] = data;
+    try { localStorage.setItem(READ_KEY, JSON.stringify(c)); } catch (e) { toast("Penyimpanan perangkat penuh."); }
+  }
+  function readText(page) {
+    const r = readCache()[page];
+    return r ? r.baris.map(b => (b.s && b.s !== "#" ? b.s + "：" : "") + b.jp).join("\n") : "";
+  }
   async function viewBacaan(d, mt) {
     if (!d.bacaan) { mt.innerHTML = `<p class="muted">Bab ini belum punya data halaman bacaan.</p>`; return; }
     const [a, z] = d.bacaan, pages = Array.from({ length: z - a + 1 }, (_, i) => a + i);
-    const blob = await Store.getFile("buku.pdf");
-    if (!blob) {
-      mt.innerHTML = `
-        <div class="sheet read-empty">
-          <h3>Bacaan Bab ${d.bab} ada di halaman buku ${a}–${z}</h3>
-          <p>Supaya bacaannya tampil di sini, pilih file PDF buku 初級日本語 sekali saja di perangkat ini. PDF hanya disimpan di perangkat ini, tidak di-upload ke mana pun.</p>
-          <label class="btn primary"><input type="file" id="pdfPick" accept="application/pdf" hidden>Pilih PDF buku</label>
-        </div>`;
-      $("#pdfPick").onchange = async e => {
-        const f = e.target.files[0]; if (!f) return;
-        try { await Store.putFile("buku.pdf", f); pdfDoc = null; toast("PDF tersimpan di perangkat ini."); viewMateri(); }
-        catch (err) { toast("Gagal menyimpan PDF: " + err.message); }
-      };
-      return;
-    }
+    const hasPdf = !!(await Store.getFile("buku.pdf"));
+    const cache = readCache();
+    const missing = pages.filter(p => !cache[p]);
+    const view = state.readView || (missing.length < pages.length ? "teks" : (hasPdf ? "teks" : "asli"));
+    const pickPdf = `<label class="btn ${hasPdf ? "ghost" : "primary"}"><input type="file" class="pdfPick" accept="application/pdf" hidden>${hasPdf ? "Ganti PDF" : "Pilih PDF buku"}</label>`;
+
     mt.innerHTML = `
-      <p class="muted read-help">Baca dulu sendiri. Kalau mau dibacakan, diterjemahkan, atau dibahas, ketuk <b>Baca bersama Sensei</b> di halaman itu.</p>
-      ${pages.map(p => `
+      <div class="read-bar">
+        <div class="seg" role="group" aria-label="Tampilan bacaan">
+          <button data-rv="teks" aria-pressed="${view === "teks"}">Teks rapi</button>
+          <button data-rv="asli" aria-pressed="${view === "asli"}">Halaman asli</button>
+        </div>
+        ${view === "teks" && missing.length < pages.length ? `
+          <button class="btn primary small" id="readAll">▶ Bacakan semua</button>
+          <button class="btn ghost small toggle" id="readTrans" aria-pressed="${S.readTrans !== false}">Arti</button>` : ""}
+      </div>
+      <div id="readBody" class="${S.furigana ? "" : "hide-furi"}"></div>`;
+    $$("[data-rv]", mt).forEach(b => b.onclick = () => { state.readView = b.dataset.rv; viewBacaan(d, mt); });
+    const body = $("#readBody", mt);
+
+    if (!hasPdf && (view === "asli" || missing.length)) {
+      body.insertAdjacentHTML("afterbegin", `
+        <div class="sheet read-empty">
+          <h3>Bacaan Bab ${d.bab}: halaman buku ${a}–${z}</h3>
+          <p>Pilih file PDF buku 初級日本語 sekali di perangkat ini. PDF hanya disimpan di perangkat ini, tidak di-upload ke mana pun.</p>
+          ${pickPdf}
+        </div>`);
+    }
+    $$(".pdfPick", mt).forEach(inp => inp.onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      try { await Store.putFile("buku.pdf", f); pdfDoc = null; toast("PDF tersimpan di perangkat ini."); viewBacaan(d, mt); }
+      catch (err) { toast("Gagal menyimpan PDF: " + err.message); }
+    });
+
+    if (view === "asli") {
+      if (!hasPdf) return;
+      body.insertAdjacentHTML("beforeend", pages.map(p => `
         <figure class="sheet read-page">
           <figcaption><span>Halaman ${p}</span>
-            <button class="btn primary small" data-read="${p}">📖 Baca bersama Sensei</button>
+            <button class="btn primary small" data-read="${p}">💬 Bahas dengan Sensei</button>
             <button class="btn ghost small" data-full="${p}">Perbesar</button></figcaption>
           <canvas data-page="${p}" aria-label="Halaman buku ${p}"></canvas>
-        </figure>`).join("")}`;
-    $$("[data-read]", mt).forEach(b => b.onclick = () => readWithSensei(d, +b.dataset.read));
-    $$("[data-full]", mt).forEach(b => b.onclick = () => openBook(d, +b.dataset.full));
-    try {
-      for (const c of $$("canvas[data-page]", mt)) {
-        await renderPage(c, +c.dataset.page, Math.min(1400, Math.max(900, (mt.clientWidth || 800) * (window.devicePixelRatio || 1))));
+        </figure>`).join(""));
+      $$("[data-read]", body).forEach(b => b.onclick = () => readWithSensei(d, +b.dataset.read));
+      $$("[data-full]", body).forEach(b => b.onclick = () => openBook(d, +b.dataset.full));
+      try {
+        for (const c of $$("canvas[data-page]", body))
+          await renderPage(c, +c.dataset.page, Math.min(1400, Math.max(900, (mt.clientWidth || 800) * (window.devicePixelRatio || 1))));
+      } catch (e) { toast(e.message); }
+      return;
+    }
+
+    // ---- Teks rapi ----
+    const showTrans = S.readTrans !== false;
+    const lineHtml = (b, i, p) => b.s === "#"
+      ? `<div class="rl scene">${Sensei.render(b.jp)}</div>`
+      : `<div class="rl">
+          ${b.s ? `<div class="rs jp">${esc(b.s)}</div>` : `<div class="rs"></div>`}
+          <div class="rt-wrap">
+            <div class="rjp">${Sensei.render(b.jp)}</div>
+            <div class="rid" ${showTrans ? "" : "hidden"}>${esc(b.id)}</div>
+          </div>
+          <button class="icon-btn" data-sayline="${p}:${i}" aria-label="Dengarkan kalimat">🔊</button>
+        </div>`;
+    const pageHtml = p => cache[p] ? `
+      <section class="sheet read-text" data-pg="${p}">
+        ${cache[p].judul ? `<div class="rl scene">${Sensei.render(cache[p].judul)}</div>` : ""}
+        ${cache[p].baris.map((b, i) => lineHtml(b, i, p)).join("")}
+        <footer><span>Halaman ${p}</span>
+          <button class="btn ghost small" data-read="${p}">💬 Bahas dengan Sensei</button>
+          ${hasPdf ? `<button class="btn ghost small" data-redo="${p}">🔄 Rapikan ulang</button>` : ""}</footer>
+      </section>` : `
+      <section class="sheet read-text pending" data-pg="${p}">
+        <p class="muted">Halaman ${p} belum dirapikan.</p>
+      </section>`;
+    if (missing.length && hasPdf) body.insertAdjacentHTML("beforeend", `
+      <div class="sheet read-convert">
+        <p>${missing.length === pages.length ? "Bacaan bab ini belum dirapikan." : missing.length + " halaman belum dirapikan."} Sensei akan mengubah halaman buku menjadi teks rapi: furigana, terjemahan, dan suara per kalimat. Hasilnya disimpan di perangkat ini, jadi cukup sekali.</p>
+        <button class="btn primary" id="convert">✨ Rapikan bacaan (${missing.length} halaman)</button>
+        <div class="muted small" id="convMsg"></div>
+      </div>`);
+    body.insertAdjacentHTML("beforeend", pages.map(pageHtml).join("") +
+      `<p class="muted small read-note">Teks dibuat otomatis dari halaman buku. Kalau ada yang terasa janggal, bandingkan dengan <b>Halaman asli</b>, lalu tekan 🔄 Rapikan ulang.</p>`);
+
+    $$("[data-sayline]", body).forEach(b => b.onclick = () => {
+      const [p, i] = b.dataset.sayline.split(":"); Speech.speak(readCache()[p].baris[+i].jp);
+    });
+    $$("[data-read]", body).forEach(b => b.onclick = () => readWithSensei(d, +b.dataset.read));
+    $$("[data-redo]", body).forEach(b => b.onclick = () => convert([+b.dataset.redo], b));
+    const tr = $("#readTrans", mt);
+    if (tr) tr.onclick = () => { S.readTrans = !(S.readTrans !== false); Store.saveSettings(); viewBacaan(d, mt); };
+    const all = $("#readAll", mt);
+    if (all) all.onclick = () => {
+      if (all.dataset.on) { Speech.stop(); delete all.dataset.on; all.textContent = "▶ Bacakan semua"; return; }
+      const text = pages.map(readText).filter(Boolean).join("\n");
+      all.dataset.on = "1"; all.textContent = "■ Berhenti";
+      const spk = Speech.streamSpeaker({ onDone: () => { delete all.dataset.on; all.textContent = "▶ Bacakan semua"; } });
+      spk.finish(text);
+    };
+    const cv = $("#convert", mt);
+    if (cv) cv.onclick = () => convert(missing, cv);
+
+    async function convert(list, btn) {
+      btn.disabled = true;
+      const msg = $("#convMsg", mt);
+      let done = 0, failed = [];
+      for (const p of list) {
+        if (msg) msg.textContent = `Merapikan halaman ${p}… (${done + 1}/${list.length})`;
+        try { saveReadPage(p, { ...(await Sensei.transcribePage(await pageImage(p))), at: Date.now() }); done++; }
+        catch (e) { failed.push(p); toast(`Halaman ${p}: ${e.message}`); if (e.code === 401) break; }
       }
-    } catch (e) { toast(e.message); }
+      state.readView = "teks";
+      await viewBacaan(d, mt);
+      if (failed.length) toast(`Belum berhasil: halaman ${failed.join(", ")}. Coba tekan lagi.`);
+      else toast("Bacaan sudah rapi ✓");
+    }
   }
   async function openBook(d, startPage) {
     const blob = await Store.getFile("buku.pdf");
@@ -504,6 +600,8 @@
     }
 
     async function sendPage(page) {
+      const txt = readText(page);
+      if (txt) { send(`📖 Ini bacaan halaman ${page} (Bab ${d.bab}) yang sudah saya baca:\n${txt}\nAyo kita bahas bersama.`); return; }
       const pdf = await Store.getFile("buku.pdf");
       if (!pdf) { toast("PDF buku belum ada di perangkat ini. Pilih di Materi → Bacaan."); return; }
       let img;

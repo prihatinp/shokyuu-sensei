@@ -344,3 +344,21 @@ legend { font-weight: 700; padding: 0 6px; }
 .read-page figcaption span { margin-right: auto; font-weight: 600; color: var(--ai); }
 .read-page canvas { display: block; width: 100%; height: auto; background: #fff; border: 1px solid var(--line); border-radius: 6px; }
 .read-empty label.btn { display: inline-flex; cursor: pointer; }
+
+/* Bacaan rapi */
+.read-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.read-bar .seg { margin-right: auto; }
+.read-convert { margin-bottom: 14px; }
+.read-convert p { margin: 0 0 10px; }
+.read-text { margin: 0 0 14px; padding: 6px 14px; }
+.read-text.pending { padding: 10px 14px; }
+.read-text footer { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 0 6px; border-top: 1px dashed var(--line); margin-top: 6px; }
+.read-text footer span { margin-right: auto; font-size: 13px; color: var(--muted, #6b7280); }
+.rl { display: grid; grid-template-columns: 64px 1fr auto; gap: 10px; align-items: start; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.rl:last-of-type { border-bottom: 0; }
+.rl.scene { display: block; color: var(--ai); font-weight: 600; padding: 8px 0 4px; border-bottom: 0; }
+.rs { font-size: 14px; font-weight: 700; color: var(--shu); padding-top: 6px; overflow-wrap: anywhere; }
+.rjp > div { font-family: var(--font-jp); font-size: 20px; line-height: 2.1; }
+.rid { font-size: 14px; color: var(--muted, #6b7280); margin-top: 2px; }
+.hide-furi rt { display: none; }
+@media (max-width: 520px) { .rl { grid-template-columns: 1fr auto; } .rs:empty { display: none; } .rs { grid-column: 1 / -1; padding: 0; } }

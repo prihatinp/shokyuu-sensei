@@ -76,13 +76,13 @@
   }
 
   // Kirim ke Worker dan baca jawaban streaming (teks biasa per potongan)
-  async function ask({ mode, active, loaded, history, onDelta, signal }) {
+  async function ask({ mode, active, loaded, history, onDelta, signal, system, maxTokens, timeoutMs }) {
     const s = window.Store.settings;
     if (!s.workerUrl) return demoReply(history, onDelta);
     // batas waktu: kalau 25 detik belum ada kata pertama, batalkan dengan pesan jelas
     const ctrl = new AbortController();
     let timedOut = false;
-    const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, 25000);
+    const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, timeoutMs || 25000);
     if (signal) signal.addEventListener("abort", () => ctrl.abort());
     try {
     const res = await fetch(s.workerUrl.replace(/\/$/, "") + "/chat", {
@@ -91,9 +91,9 @@
       headers: { "Content-Type": "application/json", "X-Access-Token": s.token || "" },
       body: JSON.stringify({
         provider: s.provider,
-        system: buildSystem(mode, active, loaded),
+        system: system || buildSystem(mode, active, loaded),
         messages: history.slice(-20).map(m => m.images ? { role: m.role, content: m.content, images: m.images } : { role: m.role, content: m.content }),
-        max_tokens: { kaiwa: 350, roleplay: 450, bacaan: 2500 }[mode] || 700
+        max_tokens: maxTokens || { kaiwa: 350, roleplay: 450, bacaan: 2500 }[mode] || 700
       })
     });
     if (!res.ok || !res.body) {
@@ -112,7 +112,7 @@
       clearTimeout(timer);
       const chunk = dec.decode(value, { stream: true });
       full += chunk;
-      onDelta(chunk, full);
+      if (onDelta) onDelta(chunk, full);
     }
     return full;
     } catch (e) {
@@ -151,5 +151,31 @@
     }).join("");
   }
 
-  window.Sensei = { MODES, ask, render, buildSystem };
+  /* ---------- Rapikan halaman bacaan → teks terstruktur (disimpan hanya di perangkat) ---------- */
+  const READ_SYSTEM = [
+    "Kamu mengubah foto halaman bacaan buku pelajaran bahasa Jepang (初級日本語) milik pemiliknya sendiri menjadi data terstruktur untuk dipelajari pribadi.",
+    "Salin SEMUA teks bacaan di halaman itu apa adanya, berurutan dari atas ke bawah. Abaikan nomor halaman, judul bab, dan teks di dalam gambar.",
+    "Keluarkan HANYA JSON valid tanpa penjelasan dan tanpa ``` dengan bentuk:",
+    '{"judul":"judul atau keterangan tempat bila ada (mis. <りょう>), kosongkan bila tidak ada","baris":[{"s":"nama pembicara apa adanya, kosongkan untuk narasi","jp":"kalimat Jepang","id":"terjemahan Indonesia santai"}]}',
+    "Aturan: satu objek per ucapan/kalimat; ucapan yang berlanjut ke baris berikutnya digabung. Pertahankan spasi antar-frasa seperti di buku.",
+    "Untuk setiap kanji di jp tulis bacaannya dengan format 漢字《かんじ》, misalnya 病院《びょういん》. Kata yang sudah kana jangan diberi bacaan.",
+    "Bila ada keterangan tempat/situasi seperti <病院で> di tengah halaman, jadikan baris dengan s:\"#\"."
+  ].join("\n");
+
+  function parseJson(text) {
+    const t = text.replace(/^[\s\S]*?(\{)/, "$1").replace(/\}[^}]*$/, "}");
+    return JSON.parse(t);
+  }
+  async function transcribePage(image) {
+    const full = await ask({
+      system: READ_SYSTEM, maxTokens: 3000, timeoutMs: 45000,
+      history: [{ role: "user", content: "Ubah halaman ini menjadi JSON sesuai aturan.", images: [image] }]
+    });
+    const j = parseJson(full);
+    if (!j || !Array.isArray(j.baris)) throw new Error("Hasil konversi tidak terbaca. Coba lagi.");
+    j.baris = j.baris.filter(b => b && typeof b.jp === "string" && b.jp.trim()).map(b => ({ s: String(b.s || ""), jp: b.jp.trim(), id: String(b.id || "") }));
+    return j;
+  }
+
+  window.Sensei = { MODES, ask, render, buildSystem, transcribePage };
 })();
