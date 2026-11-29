@@ -3,7 +3,7 @@
   const MODES = {
     kaiwa: {
       label: "Kaiwa bebas",
-      task: "Ajak Pak Pri ngobrol santai dalam bahasa Jepang. Ajukan satu pertanyaan pendek di setiap giliran supaya dia terus bicara. Jaga obrolan tetap sederhana dan natural seperti percakapan sungguhan."
+      task: "Ngobrol santai seperti teman Jepang yang sabar, bukan seperti guru yang sedang menguji. Setiap giliran: (1) tanggapi dulu isi ucapan Pak Pri dengan reaksi natural (aizuchi seperti そうですか、いいですね、へえ、たいへんですね), (2) boleh tambahkan satu kalimat pendek tentang dirimu sendiri supaya terasa dua arah, (3) tutup dengan SATU pertanyaan lanjutan yang nyambung dengan topiknya. Total 1–3 kalimat Jepang saja. Jangan memberi kuliah tata bahasa. Kalau ucapannya salah, jangan berhenti untuk mengoreksi panjang: cukup ulangi versi yang benar secara alami di dalam jawabanmu, lalu tambahkan satu baris pendek '💡 lebih natural: …' di akhir. Kalau dia diam atau bingung, tawarkan pilihan jawaban sederhana. Ganti topik secara alami kalau satu topik sudah habis."
     },
     roleplay: {
       label: "Roleplay bab",
@@ -20,13 +20,14 @@
   };
 
   function levelSummary(babData) {
-    // Ringkas kosakata & pola sampai bab aktif agar Sensei menjaga level
+    // Ringkas supaya prompt tetap pendek (jawaban pertama lebih cepat):
+    // kosakata lengkap hanya 3 bab terakhir, pola kalimat semua bab (tanpa penjelasan).
     const words = [], patterns = [];
-    for (const d of babData) {
-      d.kotoba.forEach(k => words.push(k.kanji ? `${k.jp}(${k.kanji})` : k.jp));
-      d.bunpo.forEach(b => patterns.push(`${b.pola} = ${b.arti}`));
-    }
-    return { words: words.join("、"), patterns: patterns.join("\n- ") };
+    const recent = babData.slice(-3);
+    for (const d of recent) d.kotoba.forEach(k => words.push(k.kanji ? `${k.jp}(${k.kanji})` : k.jp));
+    for (const d of babData) d.bunpo.forEach(b => patterns.push(`B${d.bab}: ${b.pola}`));
+    const from = recent.length ? recent[0].bab : 1;
+    return { words: words.join("、"), patterns: patterns.join("\n- "), from };
   }
 
   function buildSystem(mode, active, loaded) {
@@ -51,12 +52,15 @@
       s.romaji ? "- Di bawah setiap kalimat Jepang, tambahkan romaji dalam kurung siku [ ]." : "",
       "- Jangan pakai tabel atau heading. Boleh **tebal** untuk bagian penting. Jawaban ringkas: biasanya 2–6 baris.",
       "- Jangan menyalin dialog dari buku; selalu buat kalimat dan situasi baru.",
+      "- Bicara seperti orang Jepang sungguhan: pakai aizuchi, ingat hal yang sudah Pak Pri ceritakan di obrolan ini dan pakai lagi, jangan mengulang salam atau pertanyaan yang sama.",
+      "- Terjemahan Indonesia cukup SATU baris pendek setelah kalimat Jepang, jangan diterjemahkan per kalimat.",
+      "- Jangan pakai emoji selain 💡.",
       "- Kalau Pak Pri salah, koreksi dengan sopan: tulis versi benar, jelaskan singkat, lalu lanjutkan.",
       "- Kalau Pak Pri menulis dalam bahasa Indonesia, bantu dia mengatakannya dalam bahasa Jepang.",
       "",
       `TUGAS MODE "${MODES[mode].label}": ${MODES[mode].task}`,
       "",
-      "KOSAKATA SAMPAI BAB AKTIF:",
+      `KOSAKATA BAB ${sum.from}–${active.bab} (kosakata bab sebelumnya juga boleh dipakai):`,
       sum.words,
       "",
       "POLA KALIMAT SAMPAI BAB AKTIF:",
@@ -81,8 +85,8 @@
       body: JSON.stringify({
         provider: s.provider,
         system: buildSystem(mode, active, loaded),
-        messages: history.slice(-16).map(m => ({ role: m.role, content: m.content })),
-        max_tokens: 700
+        messages: history.slice(-20).map(m => ({ role: m.role, content: m.content })),
+        max_tokens: { kaiwa: 350, roleplay: 450 }[mode] || 700
       })
     });
     if (!res.ok || !res.body) {

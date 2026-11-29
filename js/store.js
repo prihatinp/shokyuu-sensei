@@ -13,6 +13,8 @@
     furigana: true,
     romaji: false,
     autoSpeak: false,
+    handsFree: false,           // mode suara: jawaban dibacakan lalu mikrofon menyala otomatis
+    hideTrans: false,           // sembunyikan terjemahan di chat (ketuk untuk lihat)
     voice: "",
     rate: 0.9,
     newPerDay: 15,

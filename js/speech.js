@@ -42,7 +42,7 @@
     if (!synth) { window.App && App.toast("Browser ini tidak punya fitur suara."); return; }
     const say = opts.raw ? text : japaneseOnly(text);
     if (!say) return;
-    synth.cancel();
+    synth.cancel(); activeStream = null;
     const u = new SpeechSynthesisUtterance(say);
     u.lang = "ja-JP";
     const v = pickVoice(); if (v) u.voice = v;
@@ -50,7 +50,45 @@
     current = u;
     synth.speak(u);
   }
-  function stop() { if (synth) synth.cancel(); }
+  function stop() { if (synth) synth.cancel(); activeStream = null; }
+
+  /* Membacakan jawaban SAMBIL streaming: setiap baris Jepang yang sudah lengkap
+     langsung diucapkan, jadi suara Sensei mulai tanpa menunggu jawaban selesai. */
+  let activeStream = null;
+  function streamSpeaker({ onDone } = {}) {
+    const st = { done: 0, queued: 0, spoken: 0, finished: false, ended: false };
+    if (synth) synth.cancel();
+    activeStream = st;
+    function say(line) {
+      const t = japaneseOnly(line);
+      if (!t) return;
+      const u = new SpeechSynthesisUtterance(t);
+      u.lang = "ja-JP";
+      const v = pickVoice(); if (v) u.voice = v;
+      u.rate = window.Store.settings.rate || 0.9;
+      u.onend = u.onerror = () => { st.spoken++; check(); };
+      st.queued++;
+      synth.speak(u);
+    }
+    function check() {
+      if (activeStream !== st || st.ended) return;
+      if (st.finished && st.spoken >= st.queued) { st.ended = true; activeStream = null; onDone && onDone(); }
+    }
+    return {
+      feed(full) {
+        if (!synth || activeStream !== st) return;
+        const lines = full.split("\n");
+        const complete = lines.length - 1;          // baris terakhir mungkin belum selesai
+        while (st.done < complete) say(lines[st.done++]);
+      },
+      finish(full) {
+        if (activeStream !== st) return;
+        if (synth) { const lines = full.split("\n"); while (st.done < lines.length) say(lines[st.done++]); }
+        st.finished = true;
+        check();
+      }
+    };
+  }
 
   /* ---------- mikrofon ---------- */
   const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -73,7 +111,7 @@
   }
 
   window.Speech = {
-    speak, stop, listen, japaneseOnly,
+    speak, stop, listen, japaneseOnly, streamSpeaker,
     voices: () => loadVoices(),
     canListen: !!Rec,
     canSpeak: !!synth

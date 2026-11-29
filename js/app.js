@@ -382,11 +382,13 @@
   async function viewSensei() {
     const d = await getBab(S.bab);
     view.innerHTML = `
-      <div class="chat-wrap ${S.furigana ? "" : "hide-furi"}" id="chatWrap">
+      <div class="chat-wrap ${S.furigana ? "" : "hide-furi"} ${S.hideTrans ? "hide-trans" : ""}" id="chatWrap">
         <div class="mode-row">
           <div class="seg" role="group" aria-label="Mode latihan">
             ${Object.entries(Sensei.MODES).map(([k, m]) => `<button data-mode="${k}" aria-pressed="${state.chatMode === k}">${m.label}</button>`).join("")}
           </div>
+          <button class="btn ghost small toggle" id="handsFree" aria-pressed="${!!S.handsFree}" title="Sensei membacakan jawaban, lalu mikrofon menyala otomatis">🎧 Mode suara</button>
+          <button class="btn ghost small toggle" id="transBtn" aria-pressed="${!!S.hideTrans}" title="Sembunyikan terjemahan; ketuk pesan untuk melihat">訳 Sembunyikan arti</button>
           <button class="btn ghost small" id="newChat">Obrolan baru</button>
         </div>
         <div class="chat-log" id="log" aria-live="polite"></div>
@@ -446,17 +448,19 @@
       const body = $(".body", el);
       aborter = new AbortController();
       $("#send").disabled = true;
+      const voiceOn = (S.autoSpeak || S.handsFree) && Speech.canSpeak;
+      const spk = voiceOn ? Speech.streamSpeaker({ onDone: () => { if (S.handsFree && state.tab === "sensei" && document.body.contains(log)) startMic(); } }) : null;
       try {
         const history = chat.filter(m => m.content && m.content.trim());
         const full = await Sensei.ask({
           mode: state.chatMode, active: d, loaded, history, signal: aborter.signal,
-          onDelta: (_, all) => { body.innerHTML = Sensei.render(all); log.scrollTop = log.scrollHeight; }
+          onDelta: (_, all) => { body.innerHTML = Sensei.render(all); log.scrollTop = log.scrollHeight; if (spk) spk.feed(all); }
         });
+        if (spk) spk.finish(full);
         chat.push({ role: "assistant", content: full });
         Store.saveChat(chat);
         Store.logChat("assistant", full, state.chatMode);
         renderLog();
-        if (S.autoSpeak) Speech.speak(full);
         window.Store.progress.updated = Date.now();
       } catch (e) {
         if (e.name === "AbortError") return;
@@ -479,18 +483,38 @@
     $("#newChat").onclick = () => { if (aborter) aborter.abort(); chat = []; Store.saveChat(chat); Speech.stop(); renderLog(); };
 
     let rec = null;
-    $("#mic").onclick = () => {
+    function startMic() {
       const mic = $("#mic");
-      if (rec) { rec.stop(); return; }
+      if (!mic || rec || !Speech.canListen) return;
       Speech.stop();
+      let heard = false;
       rec = Speech.listen({
-        onPartial: t => { input.value = t; autosize(); },
-        onFinal: t => { input.value = t; autosize(); send(t); },
-        onEnd: () => { rec = null; mic.classList.remove("rec"); },
-        onError: m => { toast(m); }
+        onPartial: t => { heard = true; input.value = t; autosize(); },
+        onFinal: t => { heard = true; input.value = t; autosize(); send(t); },
+        onEnd: () => {
+          rec = null; mic.classList.remove("rec");
+          if (S.handsFree && !heard) toast("Tidak ada suara terdengar. Ketuk 🎤 untuk bicara lagi.");
+        },
+        onError: m => { if (!/no-speech|aborted/.test(m)) toast(m); }
       });
       if (rec) mic.classList.add("rec");
+    }
+    $("#mic").onclick = () => { if (rec) { rec.stop(); return; } startMic(); };
+    $("#handsFree").onclick = e => {
+      S.handsFree = !S.handsFree; Store.saveSettings();
+      e.currentTarget.setAttribute("aria-pressed", S.handsFree);
+      toast(S.handsFree ? "Mode suara aktif: Sensei membacakan jawaban, lalu mikrofon menyala otomatis." : "Mode suara mati.");
+      if (S.handsFree && !Speech.canListen) toast("Browser ini tidak mendukung mikrofon. Pakai Chrome atau Edge.");
     };
+    $("#transBtn").onclick = e => {
+      S.hideTrans = !S.hideTrans; Store.saveSettings();
+      e.currentTarget.setAttribute("aria-pressed", S.hideTrans);
+      $("#chatWrap").classList.toggle("hide-trans", S.hideTrans);
+    };
+    log.addEventListener("click", e => {
+      const m = e.target.closest(".msg.ai");
+      if (m && $("#chatWrap").classList.contains("hide-trans") && !e.target.closest("button")) m.classList.toggle("reveal");
+    });
     if (!Speech.canListen) $("#mic").title = "Mikrofon tidak didukung di browser ini";
 
     renderLog();

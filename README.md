@@ -87,7 +87,11 @@ Setiap mengubah file, naikkan `VERSION` di `sw.js` (misalnya `ss-v1.0.1`) supaya
 
 Sejak v2.0.0 pengembangan memakai **model push langsung**: Claude mengedit, mengetes, lalu commit & push ke branch `main` repo ini. GitHub Pages otomatis ter-update dalam 1–2 menit, jadi tidak perlu lagi upload zip manual. Riwayat perubahan bisa dilihat di tab *Commits*, dan versi lama bisa dikembalikan lewat *revert*.
 
-Status saat ini: **ss-v2.0.0**, Bab 1–28 lengkap.
+Status saat ini: **ss-v2.1.0**, Bab 1–28 lengkap.
+
+### Riwayat singkat
+- **v2.1.0** — Chat Sensei lebih lancar & natural: prompt dipangkas (±11 rb karakter di Bab 28, sebelumnya ±28 rb dan terpotong), gaya ngobrol dengan aizuchi + koreksi halus, suara mulai dibacakan sambil jawaban masih mengalir, **🎧 Mode suara** (bicara–dengar bergantian tanpa ketik), tombol **訳 Sembunyikan arti** (ketuk pesan untuk lihat terjemahan). Worker: thinking Gemini dimatikan otomatis supaya jawaban pertama lebih cepat.
+- **v2.0.0** — Bab 16–28.
 
 ## Backup
 

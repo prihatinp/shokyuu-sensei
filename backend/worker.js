@@ -7,7 +7,7 @@
  *   GEMINI_API_KEY    (secret)  kalau pakai Gemini
  *   ALLOWED_ORIGINS   (text)    contoh: https://prihatinp.github.io  (pisahkan dengan koma bila lebih dari satu)
  *   CLAUDE_MODEL      (text, opsional)  default: claude-haiku-5-5
- *   GEMINI_MODEL      (text, opsional)  default: gemini-flash-latest
+ *   GEMINI_MODEL      (text, opsional)  default: gemini-3.5-flash-lite
  *
  * Endpoint:
  *   GET  /        → cek hidup
@@ -32,6 +32,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/") return json({ ok: true, app: "shokyuu-sensei" });
+    if (request.method === "GET" && url.pathname === "/test") return diagnose(url, env, json);
     if (!originOk) return json({ error: "Origin tidak diizinkan." }, 403);
     if (request.method !== "POST" || url.pathname !== "/chat") return json({ error: "Not found" }, 404);
     if (!env.ACCESS_TOKEN || request.headers.get("X-Access-Token") !== env.ACCESS_TOKEN) return json({ error: "Token akses salah." }, 401);
@@ -52,7 +53,7 @@ export default {
     try {
       const upstream = provider === "claude"
         ? await callClaude(env, system, messages, maxTokens)
-        : await callGemini(env, system, messages, maxTokens);
+        : await callGeminiFast(env, system, messages, maxTokens);
       if (!upstream.ok) {
         const detail = await upstream.text();
         return json({ error: `${provider} error ${upstream.status}: ${detail.slice(0, 300)}` }, 502);
@@ -86,16 +87,25 @@ function callClaude(env, system, messages, maxTokens) {
   });
 }
 
-function callGemini(env, system, messages, maxTokens) {
+// Obrolan butuh jawaban instan: matikan "thinking" Gemini. Kalau model tidak
+// menerima pengaturan itu (error 400), ulangi otomatis tanpa pengaturan tsb.
+async function callGeminiFast(env, system, messages, maxTokens) {
+  const r = await callGemini(env, system, messages, maxTokens, { thinkingBudget: 0 });
+  if (r.status !== 400) return r;
+  await r.text().catch(() => {});
+  return callGemini(env, system, messages, maxTokens);
+}
+
+function callGemini(env, system, messages, maxTokens, thinkingConfig) {
   if (!env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY belum diisi di Worker.");
-  const model = env.GEMINI_MODEL || "gemini-flash-latest";
+  const model = env.GEMINI_MODEL || "gemini-3.5-flash-lite";
   return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`, {
     method: "POST",
     headers: { "x-goog-api-key": env.GEMINI_API_KEY, "content-type": "application/json" },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
       contents: messages.map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
-      generationConfig: { maxOutputTokens: maxTokens, temperature: 0.8 }
+      generationConfig: { maxOutputTokens: maxTokens, temperature: 0.8, ...(thinkingConfig ? { thinkingConfig } : {}) }
     })
   });
 }
@@ -104,39 +114,73 @@ function callGemini(env, system, messages, maxTokens) {
 function sseToText(src, provider) {
   const dec = new TextDecoder();
   const enc = new TextEncoder();
-  let buf = "";
-  return new ReadableStream({
-    async start(controller) {
-      const reader = src.getReader();
-      try {
-        for (;;) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buf += dec.decode(value, { stream: true });
-          let nl;
-          while ((nl = buf.indexOf("\n")) >= 0) {
-            const line = buf.slice(0, nl).trim();
-            buf = buf.slice(nl + 1);
-            if (!line.startsWith("data:")) continue;
-            const data = line.slice(5).trim();
-            if (!data || data === "[DONE]") continue;
-            let ev; try { ev = JSON.parse(data); } catch { continue; }
-            let text = "";
-            if (provider === "claude") {
-              if (ev.type === "content_block_delta" && ev.delta && ev.delta.type === "text_delta") text = ev.delta.text;
-              if (ev.type === "error") text = "\n[Error: " + (ev.error && ev.error.message) + "]";
-            } else {
-              const parts = ev.candidates && ev.candidates[0] && ev.candidates[0].content && ev.candidates[0].content.parts;
-              if (parts) text = parts.map(p => p.text || "").join("");
-            }
-            if (text) controller.enqueue(enc.encode(text));
+  const { readable, writable } = new TransformStream();
+  const writer = writable.getWriter();
+  (async () => {
+    let buf = "", sent = 0;
+    const reader = src.getReader();
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let nl;
+        while ((nl = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, nl).trim();
+          buf = buf.slice(nl + 1);
+          if (!line.startsWith("data:")) continue;
+          const data = line.slice(5).trim();
+          if (!data || data === "[DONE]") continue;
+          let ev; try { ev = JSON.parse(data); } catch { continue; }
+          let text = "";
+          if (provider === "claude") {
+            if (ev.type === "content_block_delta" && ev.delta && ev.delta.type === "text_delta") text = ev.delta.text;
+            if (ev.type === "error") text = "\n[Error: " + (ev.error && ev.error.message) + "]";
+          } else {
+            const parts = ev.candidates && ev.candidates[0] && ev.candidates[0].content && ev.candidates[0].content.parts;
+            if (parts) text = parts.filter(p => !p.thought).map(p => p.text || "").join("");
+            if (ev.error) text = "\n[Error: " + ev.error.message + "]";
           }
+          if (text) { sent += text.length; await writer.write(enc.encode(text)); }
         }
-      } catch (e) {
-        controller.enqueue(enc.encode("\n[Koneksi terputus]"));
-      } finally {
-        controller.close();
       }
+      if (!sent) await writer.write(enc.encode("[Sensei tidak mengirim jawaban. Coba lagi, atau buka /test di URL Worker untuk cek.]"));
+    } catch (e) {
+      await writer.write(enc.encode("\n[Koneksi terputus]")).catch(() => {});
+    } finally {
+      await writer.close().catch(() => {});
     }
-  });
+  })();
+  return readable;
+}
+
+// Halaman diagnosa: buka https://<worker>/test?token=TOKEN&provider=gemini di browser
+async function diagnose(url, env, json) {
+  if (!env.ACCESS_TOKEN || url.searchParams.get("token") !== env.ACCESS_TOKEN) return json({ ok: false, step: "token", error: "Token di URL tidak sama dengan ACCESS_TOKEN di Worker." }, 401);
+  const provider = url.searchParams.get("provider") === "claude" ? "claude" : "gemini";
+  const info = {
+    provider,
+    model: provider === "claude" ? (env.CLAUDE_MODEL || "claude-haiku-5-5") : (env.GEMINI_MODEL || "gemini-3.5-flash-lite"),
+    key_terpasang: provider === "claude" ? !!env.ANTHROPIC_API_KEY : !!env.GEMINI_API_KEY,
+    allowed_origins: env.ALLOWED_ORIGINS || "(kosong)"
+  };
+  const t0 = Date.now();
+  try {
+    const msgs = [{ role: "user", content: "こんにちは。Jawab satu kalimat pendek." }];
+    const r = provider === "claude" ? await callClaude(env, "Jawab singkat.", msgs, 100) : await callGeminiFast(env, "Jawab singkat.", msgs, 100);
+    const raw = await r.text();
+    let text = "";
+    for (const line of raw.split("\n")) {
+      if (!line.startsWith("data:")) continue;
+      try {
+        const ev = JSON.parse(line.slice(5));
+        if (ev.delta && ev.delta.text) text += ev.delta.text;
+        const parts = ev.candidates && ev.candidates[0] && ev.candidates[0].content && ev.candidates[0].content.parts;
+        if (parts) text += parts.filter(p => !p.thought).map(p => p.text || "").join("");
+      } catch {}
+    }
+    return json({ ok: r.ok && !!text, ...info, http: r.status, ms: Date.now() - t0, jawaban: text || null, error: r.ok ? (text ? null : raw.slice(0, 500)) : raw.slice(0, 500) });
+  } catch (e) {
+    return json({ ok: false, ...info, ms: Date.now() - t0, error: e.message });
+  }
 }

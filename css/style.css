@@ -316,3 +316,8 @@ legend { font-weight: 700; padding: 0 6px; }
 .pdf-head .muted { margin-right: auto; font-size: 14px; }
 .pdf-body { padding: 12px; overflow: auto; max-height: calc(92vh - 60px); text-align: center; }
 .pdf-body canvas { max-width: 100%; height: auto; border: 1px solid var(--line); background: #fff; }
+
+/* chat: tombol toggle, sembunyikan terjemahan */
+.btn.toggle[aria-pressed="true"] { background: var(--ai); border-color: var(--ai); color: #fff; }
+.hide-trans .msg.ai .body .il { filter: blur(5px); opacity: .55; transition: filter .2s, opacity .2s; cursor: pointer; user-select: none; }
+.hide-trans .msg.ai.reveal .body .il { filter: none; opacity: 1; user-select: auto; }
