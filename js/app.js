@@ -471,6 +471,21 @@
         err.className = "msg err";
         err.textContent = (navigator.onLine ? e.message : "Sedang offline. Chat Sensei butuh internet; kartu dan kuis tetap bisa dipakai.");
         log.appendChild(err);
+        if (e.code === 401) {
+          // Isi token langsung dari chat, tersimpan di perangkat ini, lalu kirim ulang otomatis
+          const f = document.createElement("form");
+          f.className = "token-fix";
+          f.innerHTML = `<input type="password" id="tokFix" placeholder="Token akses" autocomplete="current-password" required>
+            <button class="btn primary small">Simpan & kirim ulang</button>
+            <span class="muted">Atau buka link setup / QR dari 設定 di HP.</span>`;
+          f.onsubmit = ev => {
+            ev.preventDefault();
+            S.token = $("#tokFix", f).value.trim(); Store.saveSettings();
+            f.remove(); err.remove(); send(input.value);
+          };
+          log.appendChild(f); log.scrollTop = log.scrollHeight;
+          $("#tokFix", f).focus();
+        }
         input.value = text; autosize();
       } finally { $("#send").disabled = false; aborter = null; }
     }
