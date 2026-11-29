@@ -6,6 +6,7 @@ on:
     paths:
       - "backend/worker.js"
       - "backend/wrangler.toml"
+      - ".github/workflows/deploy-worker.yml"
   workflow_dispatch:
 
 jobs:
@@ -21,6 +22,7 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: backend
+          wranglerVersion: "4"
           command: deploy
       - name: Tes Worker hidup
         run: curl -fsS https://shokyuu-sensei.prihatinpurwadi2.workers.dev/ | grep -q '"ok":true'
