@@ -325,3 +325,14 @@ legend { font-weight: 700; padding: 0 6px; }
 .token-fix { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px auto 12px; max-width: 560px; }
 .token-fix input { flex: 1 1 200px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; }
 .token-fix .muted { flex-basis: 100%; font-size: 13px; }
+
+/* Ngobrol suara (callbar) */
+.callbar { display: flex; align-items: center; gap: 10px; width: 100%; margin: 6px 0 8px; padding: 12px 16px; border-radius: 14px;
+  border: 1px solid var(--ai); background: var(--ai-soft); color: var(--ai); font: inherit; font-size: 15px; cursor: pointer; text-align: left; }
+.callbar[hidden] { display: none; }
+.callbar .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--ai); flex: none; }
+.callbar[data-state="listening"] { background: var(--shu); border-color: var(--shu); color: #fff; }
+.callbar[data-state="listening"] .dot { background: #fff; animation: pulse 1.2s infinite; }
+.callbar[data-state="speaking"] .dot, .callbar[data-state="thinking"] .dot { animation: pulse 1.2s infinite; }
+.callbar #callText { flex: 1; }
+.callbar .end { font-size: 13px; padding: 4px 10px; border-radius: 999px; border: 1px solid currentColor; opacity: .85; }

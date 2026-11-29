@@ -387,11 +387,12 @@
           <div class="seg" role="group" aria-label="Mode latihan">
             ${Object.entries(Sensei.MODES).map(([k, m]) => `<button data-mode="${k}" aria-pressed="${state.chatMode === k}">${m.label}</button>`).join("")}
           </div>
-          <button class="btn ghost small toggle" id="handsFree" aria-pressed="${!!S.handsFree}" title="Sensei membacakan jawaban, lalu mikrofon menyala otomatis">🎧 Mode suara</button>
+          <button class="btn ghost small toggle" id="handsFree" aria-pressed="${!!S.handsFree}" title="Ngobrol pakai suara tanpa klik: Sensei bicara, lalu mikrofon mendengarkan otomatis">🎧 Ngobrol suara</button>
           <button class="btn ghost small toggle" id="transBtn" aria-pressed="${!!S.hideTrans}" title="Sembunyikan terjemahan; ketuk pesan untuk melihat">訳 Sembunyikan arti</button>
           <button class="btn ghost small" id="newChat">Obrolan baru</button>
         </div>
         <div class="chat-log" id="log" aria-live="polite"></div>
+        <button type="button" class="callbar" id="callbar" hidden><span class="dot"></span><span id="callText"></span><span class="end" id="callEnd">Selesai</span></button>
         <form class="composer" id="composer">
           <button type="button" class="mic" id="mic" aria-label="Bicara dalam bahasa Jepang" title="Bicara (bahasa Jepang)">🎤</button>
           <label class="sr" for="input">Pesan untuk Sensei</label>
@@ -449,18 +450,21 @@
       aborter = new AbortController();
       $("#send").disabled = true;
       const voiceOn = (S.autoSpeak || S.handsFree) && Speech.canSpeak;
-      const spk = voiceOn ? Speech.streamSpeaker({ onDone: () => { if (S.handsFree && state.tab === "sensei" && document.body.contains(log)) startMic(); } }) : null;
+      const spk = voiceOn ? Speech.streamSpeaker({ onDone: () => setTimeout(() => { if (!S.handsFree) return; if (callOn()) startMic(); else setCall("paused"); }, 60) }) : null;
+      if (S.handsFree) setCall("thinking");
       try {
         const history = chat.filter(m => m.content && m.content.trim());
         const full = await Sensei.ask({
           mode: state.chatMode, active: d, loaded, history, signal: aborter.signal,
-          onDelta: (_, all) => { body.innerHTML = Sensei.render(all); log.scrollTop = log.scrollHeight; if (spk) spk.feed(all); }
+          onDelta: (_, all) => { body.innerHTML = Sensei.render(all); log.scrollTop = log.scrollHeight; if (spk) { spk.feed(all); if (S.handsFree && callbar.dataset.state === "thinking") setCall("speaking"); } }
         });
         if (spk) spk.finish(full);
         chat.push({ role: "assistant", content: full });
         Store.saveChat(chat);
         Store.logChat("assistant", full, state.chatMode);
         renderLog();
+        if (S.handsFree && spk) setCall("speaking");
+        if (S.handsFree && !spk) setTimeout(() => callOn() ? startMic() : setCall("paused"), 60);
         window.Store.progress.updated = Date.now();
       } catch (e) {
         if (e.name === "AbortError") return;
@@ -487,6 +491,7 @@
           $("#tokFix", f).focus();
         }
         input.value = text; autosize();
+        if (S.handsFree) setCall("paused", "Ada kendala. Ketuk untuk coba lagi");
       } finally { $("#send").disabled = false; aborter = null; }
     }
 
@@ -497,30 +502,77 @@
     $$("[data-mode]").forEach(b => b.onclick = () => { state.chatMode = b.dataset.mode; viewSensei(); });
     $("#newChat").onclick = () => { if (aborter) aborter.abort(); chat = []; Store.saveChat(chat); Speech.stop(); renderLog(); };
 
-    let rec = null;
+    /* ---------- Ngobrol suara: seperti telepon, tanpa klik ---------- */
+    let rec = null, silent = 0, live = false;   // live = sesi suara sedang berjalan
+    const callbar = $("#callbar"), callText = $("#callText");
+    const CALL = {
+      listening: "🎙️ Silakan bicara… (bahasa Jepang)",
+      thinking: "💭 Sensei berpikir…",
+      speaking: "🔊 Sensei bicara… ketuk untuk menyela",
+      paused: "▶ Ketuk untuk mulai ngobrol"
+    };
+    function callOn() { return S.handsFree && live && state.tab === "sensei" && document.body.contains(log) && !document.hidden; }
+    function setCall(st, text) {
+      callbar.hidden = !S.handsFree;
+      callbar.dataset.state = st;
+      callText.textContent = text || CALL[st];
+      if (st === "paused") live = false;
+    }
     function startMic() {
       const mic = $("#mic");
-      if (!mic || rec || !Speech.canListen) return;
+      if (!mic || rec || !Speech.canListen || $("#send").disabled) return;
       Speech.stop();
       let heard = false;
+      if (S.handsFree) setCall("listening");
       rec = Speech.listen({
         onPartial: t => { heard = true; input.value = t; autosize(); },
-        onFinal: t => { heard = true; input.value = t; autosize(); send(t); },
+        onFinal: t => { heard = true; silent = 0; input.value = t; autosize(); send(t); },
         onEnd: () => {
           rec = null; mic.classList.remove("rec");
-          if (S.handsFree && !heard) toast("Tidak ada suara terdengar. Ketuk 🎤 untuk bicara lagi.");
+          if (!S.handsFree || heard) return;
+          // Tidak ada suara: dengarkan lagi otomatis, berhenti sendiri setelah ±1 menit hening
+          if (callOn() && ++silent < 8) setTimeout(() => { if (callOn()) startMic(); }, 250);
+          else if (S.handsFree) setCall("paused", "⏸ Lama tidak ada suara. Ketuk untuk lanjut");
         },
-        onError: m => { if (!/no-speech|aborted/.test(m)) toast(m); }
+        onError: m => {
+          if (/no-speech|aborted/.test(m)) return;
+          toast(m); if (S.handsFree) setCall("paused", "Mikrofon bermasalah. Ketuk untuk coba lagi");
+        }
       });
       if (rec) mic.classList.add("rec");
     }
-    $("#mic").onclick = () => { if (rec) { rec.stop(); return; } startMic(); };
+    function startCall() {
+      live = true; silent = 0;
+      if (!chat.length) {
+        // Obrolan baru: Sensei menyapa dulu, lalu mendengarkan
+        setCall("speaking");
+        Speech.speak("こんにちは。きょうは なにを はなしましょうか。", { raw: true, onEnd: () => { if (callOn()) startMic(); } });
+      } else startMic();
+    }
+    function stopCall() {
+      live = false; Speech.stop();
+      if (rec) { rec.abort ? rec.abort() : rec.stop(); rec = null; }
+      $("#mic").classList.remove("rec");
+    }
+    callbar.onclick = e => {
+      if (e.target.id === "callEnd") { S.handsFree = false; Store.saveSettings(); $("#handsFree").setAttribute("aria-pressed", false); stopCall(); callbar.hidden = true; return; }
+      const st = callbar.dataset.state;
+      if (st === "paused") startCall();
+      else if (st === "speaking") { live = true; startMic(); }        // menyela Sensei
+      else if (st === "listening" && rec) rec.stop();
+    };
+    document.addEventListener("visibilitychange", function onVis() {
+      if (!document.body.contains(log)) return document.removeEventListener("visibilitychange", onVis);
+      if (document.hidden && live) { stopCall(); setCall("paused"); }
+    });
+    $("#mic").onclick = () => { if (rec) { rec.stop(); return; } if (S.handsFree) live = true; startMic(); };
     $("#handsFree").onclick = e => {
       S.handsFree = !S.handsFree; Store.saveSettings();
       e.currentTarget.setAttribute("aria-pressed", S.handsFree);
-      toast(S.handsFree ? "Mode suara aktif: Sensei membacakan jawaban, lalu mikrofon menyala otomatis." : "Mode suara mati.");
       if (S.handsFree && !Speech.canListen) toast("Browser ini tidak mendukung mikrofon. Pakai Chrome atau Edge.");
+      if (S.handsFree) startCall(); else { stopCall(); callbar.hidden = true; }
     };
+    if (S.handsFree) setCall("paused");
     $("#transBtn").onclick = e => {
       S.hideTrans = !S.hideTrans; Store.saveSettings();
       e.currentTarget.setAttribute("aria-pressed", S.hideTrans);

@@ -1,5 +1,5 @@
 /* sw.js — supaya aplikasi tetap jalan offline. Naikkan VERSION setiap kali update file. */
-const VERSION = "ss-v2.3.1";
+const VERSION = "ss-v2.4.0";
 const SHELL = [
   "./", "./index.html", "./css/style.css",
   "./js/store.js", "./js/speech.js", "./js/sensei.js", "./js/app.js", "./js/qrcode.js",

@@ -47,6 +47,7 @@
     u.lang = "ja-JP";
     const v = pickVoice(); if (v) u.voice = v;
     u.rate = window.Store.settings.rate || 0.9;
+    if (opts.onEnd) u.onend = u.onerror = () => opts.onEnd();
     current = u;
     synth.speak(u);
   }
