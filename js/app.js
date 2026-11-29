@@ -760,7 +760,9 @@
   function setupLink() {
     const data = { w: S.workerUrl, g: S.gasUrl, t: S.token, p: S.provider };
     const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-    return location.origin + location.pathname + "#/setup?d=" + b64;
+    // Aplikasi utama kini disajikan dari Worker Cloudflare; link setup selalu membuka versi itu.
+    const base = /workers\.dev$/.test(location.hostname) || !S.workerUrl ? location.origin + location.pathname : S.workerUrl.replace(/\/$/, "") + "/";
+    return base + "#/setup?d=" + b64;
   }
   function loadScript(src) {
     return new Promise((res, rej) => {

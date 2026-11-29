@@ -6,3 +6,8 @@ compatibility_date = "2025-01-01"
 # Pertahankan variabel yang diisi di dashboard Cloudflare (mis. GEMINI_MODEL, ALLOWED_ORIGINS).
 # Secrets (API key, ACCESS_TOKEN) memang tidak pernah tersentuh oleh deploy.
 keep_vars = true
+
+# Tampilan aplikasi (index.html, css, js, data, …) disalin ke backend/public oleh workflow,
+# lalu disajikan langsung dari Cloudflare. Permintaan lain (/chat, /test, /health) ke worker.js.
+[assets]
+directory = "./public"

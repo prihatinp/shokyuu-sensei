@@ -1,12 +1,11 @@
-name: Deploy Worker (Cloudflare)
+name: Deploy ke Cloudflare (aplikasi + Sensei)
 
 on:
   push:
     branches: [main]
-    paths:
-      - "backend/worker.js"
-      - "backend/wrangler.toml"
-      - ".github/workflows/deploy-worker.yml"
+    paths-ignore:
+      - "README.md"
+      - "PRD.md"
   workflow_dispatch:
 
 jobs:
@@ -14,8 +13,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Cek sintaks worker.js
-        run: node --check backend/worker.js
+      - name: Cek sintaks & data
+        run: |
+          for f in backend/worker.js js/*.js sw.js; do node --check "$f"; done
+          for f in data/*.json manifest.webmanifest; do node -e "JSON.parse(require('fs').readFileSync('$f','utf8'))" || { echo "JSON rusak: $f"; exit 1; }; done
+      - name: Siapkan tampilan aplikasi
+        run: |
+          mkdir -p backend/public
+          cp -r index.html manifest.webmanifest sw.js css js data icons backend/public/
       - name: Deploy ke Cloudflare
         uses: cloudflare/wrangler-action@v3
         with:
@@ -24,5 +29,10 @@ jobs:
           workingDirectory: backend
           wranglerVersion: "4"
           command: deploy
-      - name: Tes Worker hidup
-        run: curl -fsS https://shokyuu-sensei.prihatinpurwadi2.workers.dev/ | grep -q '"ok":true'
+      - name: Tes hidup
+        run: |
+          U=https://shokyuu-sensei.prihatinpurwadi2.workers.dev
+          sleep 5
+          curl -fsS $U/health | grep -q '"ok":true'
+          curl -fsS $U/ | grep -qi "<html"
+          curl -fsS $U/data/index.json | grep -q '"total_bab"'

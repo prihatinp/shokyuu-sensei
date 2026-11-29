@@ -9,8 +9,12 @@
  *   CLAUDE_MODEL      (text, opsional)  default: claude-haiku-5-5
  *   GEMINI_MODEL      (text, opsional)  default: gemini-3.5-flash-lite
  *
+ * Worker ini sekaligus menyajikan tampilan aplikasi (folder public/, diisi otomatis
+ * oleh GitHub Actions), jadi aplikasi + Sensei ada di satu link workers.dev.
+ *
  * Endpoint:
- *   GET  /        → cek hidup
+ *   GET  /health  → cek hidup
+ *   GET  /test    → diagnosa koneksi AI
  *   POST /chat    → { provider, system, messages:[{role,content}], max_tokens }
  *                   balasan: text/plain yang mengalir potongan demi potongan
  */
@@ -19,7 +23,8 @@ export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
     const allowed = (env.ALLOWED_ORIGINS || "").split(",").map(s => s.trim()).filter(Boolean);
-    const originOk = !origin || allowed.length === 0 || allowed.includes(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+    const selfOrigin = new URL(request.url).origin;
+    const originOk = !origin || origin === selfOrigin || allowed.length === 0 || allowed.includes(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
     const cors = {
       "Access-Control-Allow-Origin": originOk && origin ? origin : (allowed[0] || "*"),
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -31,7 +36,7 @@ export default {
 
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     const url = new URL(request.url);
-    if (request.method === "GET" && url.pathname === "/") return json({ ok: true, app: "shokyuu-sensei" });
+    if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/health")) return json({ ok: true, app: "shokyuu-sensei" });
     if (request.method === "GET" && url.pathname === "/test") return diagnose(url, env, json);
     if (!originOk) return json({ error: "Origin tidak diizinkan." }, 403);
     if (request.method !== "POST" || url.pathname !== "/chat") return json({ error: "Not found" }, 404);
