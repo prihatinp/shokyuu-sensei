@@ -546,7 +546,7 @@
       if (!chat.length) {
         // Obrolan baru: Sensei menyapa dulu, lalu mendengarkan
         setCall("speaking");
-        Speech.speak("こんにちは。きょうは なにを はなしましょうか。", { raw: true, onEnd: () => { if (callOn()) startMic(); } });
+        Speech.speak("プリさん、こんにちは。きょうは なにを はなしましょうか。", { raw: true, onEnd: () => { if (callOn()) startMic(); } });
       } else startMic();
     }
     function stopCall() {
