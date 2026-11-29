@@ -1,0 +1,8 @@
+# Konfigurasi deploy Worker lewat GitHub Actions (.github/workflows/deploy-worker.yml)
+name = "shokyuu-sensei"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+# Pertahankan variabel yang diisi di dashboard Cloudflare (mis. GEMINI_MODEL, ALLOWED_ORIGINS).
+# Secrets (API key, ACCESS_TOKEN) memang tidak pernah tersentuh oleh deploy.
+keep_vars = true

@@ -1,0 +1,26 @@
+name: Deploy Worker (Cloudflare)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/worker.js"
+      - "backend/wrangler.toml"
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cek sintaks worker.js
+        run: node --check backend/worker.js
+      - name: Deploy ke Cloudflare
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: backend
+          command: deploy
+      - name: Tes Worker hidup
+        run: curl -fsS https://shokyuu-sensei.prihatinpurwadi2.workers.dev/ | grep -q '"ok":true'
