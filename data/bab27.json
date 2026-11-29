@@ -4,6 +4,7 @@
   "judul_id": "Mengamati pelajaran",
   "tema": "Bentuk kausatif (〜せる/〜させる: menyuruh, membiarkan, membuat merasa), meminta izin 〜させて ください / 〜させて いただけませんか, seharusnya 〜はずです, 〜なら (kalau yang itu), 〜とおりに, 〜場合は, 〜ほうです, aposisi N1 の N2, pecahan dan kelipatan.",
   "halaman_buku": [237, 245],
+  "bacaan": [237, 239],
   "kotoba": [
     {"jp": "じゅぎょうけんがく", "kanji": "授業見学", "arti": "mengamati pelajaran", "kat": "lainnya"},
     {"jp": "きょういくがく", "kanji": "教育学", "arti": "ilmu pendidikan", "kat": "studi"},

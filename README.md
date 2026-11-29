@@ -90,6 +90,7 @@ Sejak v2.0.0 pengembangan memakai **model push langsung**: Claude mengedit, meng
 Status saat ini: **ss-v2.1.0**, Bab 1–28 lengkap.
 
 ### Riwayat singkat
+- **v2.5.0** — **Bacaan buku** kembali tampil: tab *Bacaan* di Materi (halaman bacaan tiap bab dari PDF milik sendiri) + mode Sensei **Baca bersama**: foto halaman dikirim ke Worker pribadi, Sensei menyalin kalimat demi kalimat dengan furigana + arti, membacakannya, lalu tanya jawab. Teks buku tidak disimpan di repo (hanya nomor halaman).
 - **v2.1.0** — Chat Sensei lebih lancar & natural: prompt dipangkas (±11 rb karakter di Bab 28, sebelumnya ±28 rb dan terpotong), gaya ngobrol dengan aizuchi + koreksi halus, suara mulai dibacakan sambil jawaban masih mengalir, **🎧 Mode suara** (bicara–dengar bergantian tanpa ketik), tombol **訳 Sembunyikan arti** (ketuk pesan untuk lihat terjemahan). Worker: thinking Gemini dimatikan otomatis supaya jawaban pertama lebih cepat.
 - **v2.0.0** — Bab 16–28.
 

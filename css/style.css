@@ -336,3 +336,11 @@ legend { font-weight: 700; padding: 0 6px; }
 .callbar[data-state="speaking"] .dot, .callbar[data-state="thinking"] .dot { animation: pulse 1.2s infinite; }
 .callbar #callText { flex: 1; }
 .callbar .end { font-size: 13px; padding: 4px 10px; border-radius: 999px; border: 1px solid currentColor; opacity: .85; }
+
+/* Bacaan */
+.read-help { margin: 0 0 12px; }
+.read-page { margin: 0 0 16px; padding: 10px; }
+.read-page figcaption { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.read-page figcaption span { margin-right: auto; font-weight: 600; color: var(--ai); }
+.read-page canvas { display: block; width: 100%; height: auto; background: #fff; border: 1px solid var(--line); border-radius: 6px; }
+.read-empty label.btn { display: inline-flex; cursor: pointer; }

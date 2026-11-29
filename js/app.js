@@ -9,7 +9,7 @@
 
   let INDEX = null;
   const BAB = {};               // cache data bab
-  const state = { tab: "materi", materiTab: "kotoba", kat: "semua", deck: "aktif", chatMode: "kaiwa" };
+  const state = { tab: "materi", materiTab: "bacaan", kat: "semua", deck: "aktif", chatMode: "kaiwa" };
 
   /* ---------- util ---------- */
   function toast(msg) {
@@ -81,14 +81,16 @@
       </div>
       <p class="lede">${esc(d.judul_id)}. ${esc(d.tema)}</p>
       <div class="seg" role="group" aria-label="Bagian materi">
-        ${["kotoba", "kanji", "bunpo"].map(t => `<button data-mt="${t}" aria-pressed="${state.materiTab === t}">${{ kotoba: "Kosakata", kanji: "Kanji", bunpo: "Bunpo" }[t]} <span class="muted small">${t === "kotoba" ? d.kotoba.length : t === "kanji" ? d.kanji.length : d.bunpo.length}</span></button>`).join("")}
+        ${["bacaan", "kotoba", "kanji", "bunpo"].map(t => `<button data-mt="${t}" aria-pressed="${state.materiTab === t}">${{ bacaan: "Bacaan", kotoba: "Kosakata", kanji: "Kanji", bunpo: "Bunpo" }[t]} <span class="muted small">${t === "bacaan" ? (d.bacaan ? d.bacaan[1] - d.bacaan[0] + 1 + " hal" : "") : t === "kotoba" ? d.kotoba.length : t === "kanji" ? d.kanji.length : d.bunpo.length}</span></button>`).join("")}
       </div>
       <div id="mt" style="margin-top:18px"></div>`;
     $$("[data-mt]").forEach(b => b.onclick = () => { state.materiTab = b.dataset.mt; viewMateri(); });
     $("#openBook").onclick = () => openBook(d);
 
     const mt = $("#mt");
-    if (state.materiTab === "kotoba") {
+    if (state.materiTab === "bacaan") {
+      await viewBacaan(d, mt);
+    } else if (state.materiTab === "kotoba") {
       mt.innerHTML = `
         <div class="filter-row" role="group" aria-label="Filter kategori">
           ${kats.map(k => `<button class="chip" data-kat="${esc(k)}" aria-pressed="${state.kat === k}">${esc(k)}</button>`).join("")}
@@ -147,7 +149,70 @@
     window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     return window.pdfjsLib;
   }
-  async function openBook(d) {
+  let pdfDoc = null;
+  async function getPdf() {
+    if (pdfDoc) return pdfDoc;
+    const blob = await Store.getFile("buku.pdf");
+    if (!blob) return null;
+    const lib = await loadPdfJs();
+    pdfDoc = await lib.getDocument({ data: await blob.arrayBuffer() }).promise;
+    return pdfDoc;
+  }
+  async function renderPage(canvas, bookPage, width) {
+    const pdf = await getPdf();
+    const p = await pdf.getPage(bookPage + (INDEX.pdf_offset || 0));
+    const vp0 = p.getViewport({ scale: 1 });
+    const vp = p.getViewport({ scale: width / vp0.width });
+    canvas.width = vp.width; canvas.height = vp.height;
+    await p.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
+    return canvas;
+  }
+  // Foto halaman untuk dibaca Sensei (JPEG ±1200 px, tetap di antara perangkat ini dan Worker pribadi)
+  async function pageImage(bookPage) {
+    const c = await renderPage(document.createElement("canvas"), bookPage, 1200);
+    return { mime: "image/jpeg", data: c.toDataURL("image/jpeg", 0.8).split(",")[1] };
+  }
+  function readWithSensei(d, page) {
+    state.chatMode = "bacaan";
+    state.pendingRead = { bab: d.bab, page };
+    location.hash = "#/sensei";
+  }
+  async function viewBacaan(d, mt) {
+    if (!d.bacaan) { mt.innerHTML = `<p class="muted">Bab ini belum punya data halaman bacaan.</p>`; return; }
+    const [a, z] = d.bacaan, pages = Array.from({ length: z - a + 1 }, (_, i) => a + i);
+    const blob = await Store.getFile("buku.pdf");
+    if (!blob) {
+      mt.innerHTML = `
+        <div class="sheet read-empty">
+          <h3>Bacaan Bab ${d.bab} ada di halaman buku ${a}–${z}</h3>
+          <p>Supaya bacaannya tampil di sini, pilih file PDF buku 初級日本語 sekali saja di perangkat ini. PDF hanya disimpan di perangkat ini, tidak di-upload ke mana pun.</p>
+          <label class="btn primary"><input type="file" id="pdfPick" accept="application/pdf" hidden>Pilih PDF buku</label>
+        </div>`;
+      $("#pdfPick").onchange = async e => {
+        const f = e.target.files[0]; if (!f) return;
+        try { await Store.putFile("buku.pdf", f); pdfDoc = null; toast("PDF tersimpan di perangkat ini."); viewMateri(); }
+        catch (err) { toast("Gagal menyimpan PDF: " + err.message); }
+      };
+      return;
+    }
+    mt.innerHTML = `
+      <p class="muted read-help">Baca dulu sendiri. Kalau mau dibacakan, diterjemahkan, atau dibahas, ketuk <b>Baca bersama Sensei</b> di halaman itu.</p>
+      ${pages.map(p => `
+        <figure class="sheet read-page">
+          <figcaption><span>Halaman ${p}</span>
+            <button class="btn primary small" data-read="${p}">📖 Baca bersama Sensei</button>
+            <button class="btn ghost small" data-full="${p}">Perbesar</button></figcaption>
+          <canvas data-page="${p}" aria-label="Halaman buku ${p}"></canvas>
+        </figure>`).join("")}`;
+    $$("[data-read]", mt).forEach(b => b.onclick = () => readWithSensei(d, +b.dataset.read));
+    $$("[data-full]", mt).forEach(b => b.onclick = () => openBook(d, +b.dataset.full));
+    try {
+      for (const c of $$("canvas[data-page]", mt)) {
+        await renderPage(c, +c.dataset.page, Math.min(1400, Math.max(900, (mt.clientWidth || 800) * (window.devicePixelRatio || 1))));
+      }
+    } catch (e) { toast(e.message); }
+  }
+  async function openBook(d, startPage) {
     const blob = await Store.getFile("buku.pdf");
     if (!blob) {
       toast("PDF buku belum dimuat. Pilih file PDF-nya di Setting.");
@@ -157,7 +222,7 @@
     const dlg = document.createElement("dialog");
     dlg.className = "pdf-dialog";
     const first = d.halaman_buku[0], last = d.halaman_buku[1];
-    let page = first;
+    let page = startPage || first;
     dlg.innerHTML = `
       <div class="pdf-head">
         <span class="muted" id="pgLbl"></span>
@@ -407,20 +472,25 @@
         kaiwa: ["こんにちは。", "Ayo ngobrol tentang tema Bab " + d.bab, "じこしょうかいを します。"],
         roleplay: ["Ayo mulai roleplay.", "Roleplay di kantor pabrik", "Roleplay di kantin"],
         bunpo: ["Apa beda は dan が?", "Kapan pakai に untuk waktu?", "Jelaskan これ・それ・あれ"],
-        koreksi: ["わたしは がくせいです。", "きのう テニスを します。", "Koreksi kalimat saya ya"]
+        koreksi: ["わたしは がくせいです。", "きのう テニスを します。", "Koreksi kalimat saya ya"],
+        bacaan: []
       }[state.chatMode];
+      const readBtns = state.chatMode === "bacaan" && d.bacaan
+        ? Array.from({ length: d.bacaan[1] - d.bacaan[0] + 1 }, (_, i) => d.bacaan[0] + i).map(p => `<button type="button" data-readpg="${p}">📖 Halaman ${p}</button>`).join("") : "";
       return `<div class="msg ai"><div class="who">Sensei · ${esc(Sensei.MODES[state.chatMode].label)} · Bab ${d.bab}</div>
         <div class="body">${Sensei.render(
           state.chatMode === "koreksi" ? "どうぞ。\nTulis kalimat Jepang, nanti saya koreksi." :
           state.chatMode === "bunpo" ? "しつもんを どうぞ。\nMau tanya tata bahasa apa?" :
           state.chatMode === "roleplay" ? "ロールプレイを しましょう。\nSaya akan buat situasi baru dari tema Bab " + d.bab + "." :
+          state.chatMode === "bacaan" ? "いっしょに よみましょう。\nPilih halaman bacaan Bab " + d.bab + ". Saya bacakan kalimat demi kalimat beserta artinya." :
           "こんにちは。\nAyo ngobrol! Boleh campur bahasa Indonesia kalau buntu."
         )}</div>
-        <div class="starter">${st.map(s => `<button type="button" data-start="${esc(s)}">${esc(s)}</button>`).join("")}</div></div>`;
+        <div class="starter">${readBtns}${st.map(s => `<button type="button" data-start="${esc(s)}">${esc(s)}</button>`).join("")}</div></div>`;
     }
     function renderLog() {
       log.innerHTML = starters() + chat.map((m, idx) => msgHtml(m, idx)).join("");
       $$("[data-start]", log).forEach(b => b.onclick = () => send(b.dataset.start));
+      $$("[data-readpg]", log).forEach(b => b.onclick = () => sendPage(+b.dataset.readpg));
       bindMsgTools();
       log.scrollTop = log.scrollHeight;
     }
@@ -433,11 +503,18 @@
       $$("[data-speakmsg]", log).forEach(b => b.onclick = () => Speech.speak(chat[+b.dataset.speakmsg].content));
     }
 
-    async function send(text) {
+    async function sendPage(page) {
+      const pdf = await Store.getFile("buku.pdf");
+      if (!pdf) { toast("PDF buku belum ada di perangkat ini. Pilih di Materi → Bacaan."); return; }
+      let img;
+      try { img = await pageImage(page); } catch (e) { toast(e.message); return; }
+      send(`📖 Tolong bacakan halaman ${page} (bacaan Bab ${d.bab}).`, [img]);
+    }
+    async function send(text, images) {
       text = (text || "").trim();
       if (!text) return;
       if (aborter) aborter.abort();
-      chat.push({ role: "user", content: text });
+      chat.push(images ? { role: "user", content: text, images } : { role: "user", content: text });
       input.value = ""; autosize();
       Store.logChat("user", text, state.chatMode);
       const loaded = await loadedUpTo(S.bab);
@@ -459,6 +536,7 @@
           onDelta: (_, all) => { body.innerHTML = Sensei.render(all); log.scrollTop = log.scrollHeight; if (spk) { spk.feed(all); if (S.handsFree && callbar.dataset.state === "thinking") setCall("speaking"); } }
         });
         if (spk) spk.finish(full);
+        chat.forEach(m => { delete m.images; });   // foto tidak disimpan; cukup teks salinannya
         chat.push({ role: "assistant", content: full });
         Store.saveChat(chat);
         Store.logChat("assistant", full, state.chatMode);
@@ -585,7 +663,8 @@
     if (!Speech.canListen) $("#mic").title = "Mikrofon tidak didukung di browser ini";
 
     renderLog();
-    if (state.pendingAsk) { const t = state.pendingAsk; state.pendingAsk = null; send(t); }
+    if (state.pendingRead && state.pendingRead.bab === d.bab) { const r = state.pendingRead; state.pendingRead = null; sendPage(r.page); }
+    else if (state.pendingAsk) { const t = state.pendingAsk; state.pendingAsk = null; send(t); }
     else input.focus({ preventScroll: true });
   }
 

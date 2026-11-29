@@ -4,6 +4,7 @@
   "judul_id": "Festival kampus",
   "tema": "Memberi-menerima benda (さしあげる/あげる/やる, くださる/くれる, いただく/もらう) dan jasa (〜て あげる/くれる/もらう), meminta sopan 〜て いただけませんか, merendah お〜します, persiapan 〜て おく, keadaan hasil 〜て ある, 〜ように (agar), ざんねんながら.",
   "halaman_buku": [193, 200],
+  "bacaan": [193, 195],
   "kotoba": [
     {"jp": "だいがくさい", "kanji": "大学祭", "arti": "festival kampus", "kat": "lainnya"},
     {"jp": "プログラム", "kanji": "", "arti": "program, susunan acara", "kat": "lainnya"},

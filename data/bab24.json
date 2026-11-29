@@ -4,6 +4,7 @@
   "judul_id": "Tahun baru",
   "tema": "Bentuk pasif (〜れる/〜られる): pasif langsung, pasif kepunyaan (かおを なぐられる), pasif kerugian (あめに ふられる), pasif umum (〜が 行われる). Juga 〜て しまう (tuntas/menyesal), 〜た まま, sebab で dan 〜て/〜くて/〜で, 〜すぎる, serta salam tahun baru.",
   "halaman_buku": [210, 220],
+  "bacaan": [210, 213],
   "kotoba": [
     {"jp": "しょうがつ", "kanji": "正月", "arti": "tahun baru", "kat": "waktu"},
     {"jp": "しゃかい", "kanji": "社会", "arti": "masyarakat", "kat": "lainnya"},

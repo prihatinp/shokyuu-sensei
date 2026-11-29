@@ -4,6 +4,7 @@
   "judul_id": "Hiking",
   "tema": "Cuaca dan alam, perubahan keadaan (〜く／〜に なります), menyambung kata sifat (〜くて／〜で), もう／まだ, arah mata angin, dan こちら・そちら・あちら・どちら.",
   "halaman_buku": [55, 62],
+  "bacaan": [55, 57],
   "kotoba": [
     {"jp": "ハイキング", "kanji": "", "arti": "hiking, jalan-jalan ke alam", "kat": "lainnya"},
     {"jp": "てんき", "kanji": "天気", "arti": "cuaca", "kat": "alam"},

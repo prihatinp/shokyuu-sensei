@@ -4,6 +4,7 @@
   "judul_id": "Rumah teman",
   "tema": "Keluarga (milik sendiri vs orang lain), memberi dan menerima (あげます・くれます・もらいます), partikel に / と / から untuk lawan kegiatan, dan 〜時 (saat …).",
   "halaman_buku": [63, 70],
+  "bacaan": [63, 65],
   "kotoba": [
     {"jp": "ともだち", "kanji": "友達", "arti": "teman", "kat": "orang"},
     {"jp": "かぞく", "kanji": "家族", "arti": "keluarga", "kat": "keluarga"},

@@ -4,6 +4,7 @@
   "judul_id": "Hari Kedewasaan",
   "tema": "Kabar dari orang lain (〜そうです, 〜に よると, 〜では), menyampaikan perintah/permintaan (〜ように 言う/たのむ/注意する), siapa pun/apa pun (だれでも, なんでも, いつでも, どこにでも), dugaan 〜だろうと 思います, batas waktu までに, selama 〜間 / 〜間に, di tengah jalan 〜途中で, dan そんなに 〜ない.",
   "halaman_buku": [229, 236],
+  "bacaan": [229, 231],
   "kotoba": [
     {"jp": "せいじん", "kanji": "成人", "arti": "orang dewasa", "kat": "orang"},
     {"jp": "せいじんの ひ", "kanji": "成人の日", "arti": "Hari Kedewasaan", "kat": "waktu"},

@@ -4,6 +4,7 @@
   "judul_id": "Foto",
   "tema": "Keinginan (〜たい, ほしい), suka/pandai (すき・じょうず + が), 〜こと (kegiatan sebagai kata benda), izin (〜ても いい), larangan (〜ては いけません), perintah 〜なさい, dan mencoba 〜て みる.",
   "halaman_buku": [115, 123],
+  "bacaan": [115, 117],
   "kotoba": [
     {"jp": "しゃしん", "kanji": "写真", "arti": "foto", "kat": "benda"},
     {"jp": "がか", "kanji": "画家", "arti": "pelukis", "kat": "orang"},

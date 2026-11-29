@@ -4,6 +4,7 @@
   "judul_id": "Telepon",
   "tema": "Bentuk kamus (る) dan bentuk ない kata kerja, perkiraan 〜でしょう, 〜か どうか, kalimat ber-が (tetapi), pertanyaan negatif, dan どこか／だれか dengan partikel.",
   "halaman_buku": [71, 80],
+  "bacaan": [71, 73],
   "kotoba": [
     {"jp": "だいがく", "kanji": "大学", "arti": "universitas", "kat": "tempat"},
     {"jp": "じゅぎょう", "kanji": "授業", "arti": "pelajaran, kuliah", "kat": "lainnya"},

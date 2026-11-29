@@ -55,12 +55,19 @@ export default {
     try { body = await request.json(); } catch { return json({ error: "Body bukan JSON." }, 400); }
     const provider = body.provider === "gemini" ? "gemini" : "claude";
     const system = String(body.system || "").slice(0, 20000);
-    const maxTokens = Math.min(Number(body.max_tokens) || 700, 1500);
+    const maxTokens = Math.min(Number(body.max_tokens) || 700, 3000);
     // Rapikan riwayat: hanya user/assistant, tidak kosong, harus dimulai dari user
     let messages = (Array.isArray(body.messages) ? body.messages : [])
       .filter(m => (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim())
       .slice(-20)
-      .map(m => ({ role: m.role, content: m.content.slice(0, 4000) }));
+      .map(m => {
+        const out = { role: m.role, content: m.content.slice(0, 4000) };
+        // Foto halaman buku (hanya dari pesan user, maks 2 gambar JPEG/PNG, masing-masing ≤ 2 MB base64)
+        if (m.role === "user" && Array.isArray(m.images)) out.images = m.images
+          .filter(i => i && /^image\/(jpeg|png|webp)$/.test(i.mime) && typeof i.data === "string" && i.data.length < 2_000_000)
+          .slice(0, 2);
+        return out;
+      });
     while (messages.length && messages[0].role !== "user") messages.shift();
     if (!messages.length) return json({ error: "Pesan kosong." }, 400);
 
@@ -95,7 +102,9 @@ function callClaude(env, system, messages, maxTokens) {
       model: env.CLAUDE_MODEL || "claude-haiku-5-5",
       max_tokens: maxTokens,
       system,
-      messages,
+      messages: messages.map(m => m.images && m.images.length
+        ? { role: m.role, content: [...m.images.map(i => ({ type: "image", source: { type: "base64", media_type: i.mime, data: i.data } })), { type: "text", text: m.content }] }
+        : { role: m.role, content: m.content }),
       stream: true
     })
   });
@@ -118,7 +127,8 @@ function callGemini(env, system, messages, maxTokens, thinkingConfig) {
     headers: { "x-goog-api-key": env.GEMINI_API_KEY, "content-type": "application/json" },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
-      contents: messages.map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
+      contents: messages.map(m => ({ role: m.role === "assistant" ? "model" : "user",
+        parts: [...(m.images || []).map(i => ({ inline_data: { mime_type: i.mime, data: i.data } })), { text: m.content }] })),
       generationConfig: { maxOutputTokens: maxTokens, temperature: 0.8, ...(thinkingConfig ? { thinkingConfig } : {}) }
     })
   });

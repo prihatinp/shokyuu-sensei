@@ -4,6 +4,7 @@
   "judul_id": "Sakit",
   "tema": "Bagian tubuh dan keluhan sakit (あたまが いたい, さむけが する), N1 は N2 が 〜 (ciri), perbandingan (より, ほど, どちらが, 〜の ほうが, いちばん), saran (〜た ほうが いい / 〜ない ほうが いい), いる (perlu), alasan berderet (〜し、〜し), 〜のです, dan frekuensi (いっしゅうかんに 二回).",
   "halaman_buku": [151, 161],
+  "bacaan": [151, 154],
   "kotoba": [
     {"jp": "おなか", "kanji": "", "arti": "perut", "kat": "tubuh"},
     {"jp": "あたま", "kanji": "頭", "arti": "kepala", "kat": "tubuh"},

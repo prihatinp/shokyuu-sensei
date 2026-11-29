@@ -4,6 +4,7 @@
   "judul_id": "Kunjungan",
   "tema": "Keigo: sonkeigo (お〜に なる, 〜れる/られる, いらっしゃる, おっしゃる, めしあがる, ごらんに なる, なさる) dan kenjougo (お〜する, うかがう, まいる, もうす, いたす, おる), お〜ください, ungkapan お/ご. Juga 〜らしいです, 〜た ばかりです, 〜たびに, 〜でも (saran ringan), dan bentuk lisan (〜んです, って, 〜ちゃう, 〜てる, 〜たって, じゃ).",
   "halaman_buku": [246, 256],
+  "bacaan": [246, 248],
   "kotoba": [
     {"jp": "ほうもん", "kanji": "訪問", "arti": "kunjungan", "kat": "kerja-suru"},
     {"jp": "おたく", "kanji": "お宅", "arti": "rumah (Anda)", "kat": "tempat"},

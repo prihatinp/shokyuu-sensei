@@ -4,6 +4,7 @@
   "judul_id": "Perpustakaan",
   "tema": "Bentuk た (lampau biasa) dan bentuk biasa lengkap, mengutip (〜と いいます／ききました／おもいます), 〜たり〜たり します, 〜た あとで, 〜に ついて, serta meletakkan dan memasukkan benda.",
   "halaman_buku": [98, 107],
+  "bacaan": [98, 100],
   "kotoba": [
     {"jp": "としょしつ", "kanji": "図書室", "arti": "ruang perpustakaan", "kat": "tempat"},
     {"jp": "ほんだな", "kanji": "本棚", "arti": "rak buku", "kat": "benda"},

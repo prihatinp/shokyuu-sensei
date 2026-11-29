@@ -4,6 +4,7 @@
   "judul_id": "Belanja",
   "tema": "Keberadaan benda dan orang (あります / います), posisi (うえ・した・なか…), kata bantu bilangan (〜まい・〜ほん・〜ひき…), kata sifat-na, dan berbelanja di toko.",
   "halaman_buku": [44, 54],
+  "bacaan": [44, 46],
   "kotoba": [
     {"jp": "まち", "kanji": "町", "arti": "kota", "kat": "tempat"},
     {"jp": "かいもの", "kanji": "買い物", "arti": "belanja", "kat": "lainnya"},

@@ -4,6 +4,7 @@
   "judul_id": "Salju",
   "tema": "Dugaan berdasar petunjuk (〜ようです, どうも), hanya/melulu (〜ばかり, 〜て ばかり いる), tahap kegiatan (〜る/〜て いる/〜た ところです), keinginan orang ketiga (〜がる, 〜たがる), padahal (〜のに, それなのに), perubahan bertahap (〜て くる / 〜て いく), mulai (V-stem + はじめる).",
   "halaman_buku": [221, 228],
+  "bacaan": [221, 223],
   "kotoba": [
     {"jp": "ゆき", "kanji": "雪", "arti": "salju", "kat": "alam"},
     {"jp": "じしゅうしつ", "kanji": "自習室", "arti": "ruang belajar mandiri", "kat": "tempat"},

@@ -4,6 +4,7 @@
   "judul_id": "Belanja (2)",
   "tema": "Kalimat yang menerangkan kata benda (とけいを うって いる みせ), 〜と いう N, pertanyaan di dalam kalimat (〜か おしえて ください), pakaian dan cara memakainya, serta 〜て います untuk keadaan (しって います, いって います).",
   "halaman_buku": [108, 114],
+  "bacaan": [108, 110],
   "kotoba": [
     {"jp": "いま", "kanji": "今", "arti": "sekarang", "kat": "waktu"},
     {"jp": "もの", "kanji": "物", "arti": "barang", "kat": "benda"},

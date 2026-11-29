@@ -4,6 +4,7 @@
   "judul_id": "Belajar kanji",
   "tema": "Bentuk syarat 〜ば / 〜なければ, meskipun 〜ても / 〜なくても, 〜なら (kalau begitu), 〜たら (setelah/kalau), mungkin 〜かもしれません, V-るのは 〜です, minta saran 〜たら いいですか / 〜ば いいですか, serta konsultasi dengan guru.",
   "halaman_buku": [184, 192],
+  "bacaan": [184, 186],
   "kotoba": [
     {"jp": "かいぎ", "kanji": "会議", "arti": "rapat", "kat": "lainnya"},
     {"jp": "せんもんしょ", "kanji": "専門書", "arti": "buku spesialis", "kat": "benda"},

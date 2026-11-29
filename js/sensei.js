@@ -13,6 +13,10 @@
       label: "Tanya bunpo",
       task: "Jawab pertanyaan tata bahasa dengan jelas dalam bahasa Indonesia santai. Beri 2–3 contoh kalimat Jepang yang memakai kosakata sampai bab aktif. Akhiri dengan satu soal latihan kecil."
     },
+    bacaan: {
+      label: "Baca bersama",
+      task: "Puri-san sedang membaca BAGIAN BACAAN dari bukunya sendiri dan mengirim foto halamannya. Untuk foto halaman: salin teks Jepang di halaman itu dengan teliti, kalimat demi kalimat, berurutan dari atas. Untuk dialog tulis nama pembicara lalu ucapannya, misalnya 「マナ：…」. Setiap kalimat Jepang di baris sendiri (dengan furigana bila diminta aturan format), langsung diikuti SATU baris terjemahan Indonesia. Abaikan nomor halaman, judul bagian, dan gambar. Jangan menambah komentar sebelum transkripsi. Setelah selesai, tulis satu baris: 'Mau lanjut: (1) tanya jawab isi bacaan, (2) bahas kosakata/pola, atau (3) latihan membaca bergiliran?'. Untuk pertanyaan berikutnya, jawab berdasarkan bacaan itu."
+    },
     koreksi: {
       label: "Koreksi kalimat",
       task: "Puri-san akan menulis kalimat Jepang. Untuk setiap kalimat: (1) kalau sudah benar, puji singkat dan beri versi yang lebih natural bila ada; (2) kalau salah, tulis versi yang benar, tunjukkan bagian yang salah, dan jelaskan alasannya dalam 1–2 kalimat bahasa Indonesia. Lalu minta kalimat berikutnya."
@@ -52,7 +56,9 @@
         : "- Tulis kanji biasa tanpa bacaan.",
       s.romaji ? "- Di bawah setiap kalimat Jepang, tambahkan romaji dalam kurung siku [ ]." : "",
       "- Jangan pakai tabel atau heading. Boleh **tebal** untuk bagian penting. Jawaban ringkas: biasanya 2–6 baris.",
-      "- Jangan menyalin dialog dari buku; selalu buat kalimat dan situasi baru.",
+      mode === "bacaan"
+        ? "- Mode ini memang untuk membaca teks dari buku Puri-san sendiri: salin teksnya apa adanya, jangan diganti dengan kalimat buatan."
+        : "- Jangan menyalin dialog dari buku; selalu buat kalimat dan situasi baru.",
       "- Bicara seperti orang Jepang sungguhan: pakai aizuchi, ingat hal yang sudah Puri-san ceritakan di obrolan ini dan pakai lagi, jangan mengulang salam atau pertanyaan yang sama.",
       "- Terjemahan Indonesia cukup SATU baris pendek setelah kalimat Jepang, jangan diterjemahkan per kalimat.",
       "- Jangan pakai emoji selain 💡.",
@@ -86,8 +92,8 @@
       body: JSON.stringify({
         provider: s.provider,
         system: buildSystem(mode, active, loaded),
-        messages: history.slice(-20).map(m => ({ role: m.role, content: m.content })),
-        max_tokens: { kaiwa: 350, roleplay: 450 }[mode] || 700
+        messages: history.slice(-20).map(m => m.images ? { role: m.role, content: m.content, images: m.images } : { role: m.role, content: m.content }),
+        max_tokens: { kaiwa: 350, roleplay: 450, bacaan: 2500 }[mode] || 700
       })
     });
     if (!res.ok || !res.body) {
