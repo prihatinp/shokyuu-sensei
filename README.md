@@ -85,6 +85,10 @@ Setting → **PDF buku** → pilih file PDF. File disimpan di perangkat itu saja
 
 Setiap mengubah file, naikkan `VERSION` di `sw.js` (misalnya `ss-v1.0.1`) supaya HP mengambil versi terbaru.
 
+Sejak v2.0.0 pengembangan memakai **model push langsung**: Claude mengedit, mengetes, lalu commit & push ke branch `main` repo ini. GitHub Pages otomatis ter-update dalam 1–2 menit, jadi tidak perlu lagi upload zip manual. Riwayat perubahan bisa dilihat di tab *Commits*, dan versi lama bisa dikembalikan lewat *revert*.
+
+Status saat ini: **ss-v2.0.0**, Bab 1–28 lengkap.
+
 ## Backup
 
 Selain GitHub, simpan zip repo ini di Google Drive. Data progres aman di Google Sheets.
